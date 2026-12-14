@@ -84,7 +84,7 @@ const B=[
 ].map(([gov,n,ad,lat,lng,ex,url])=>({gov,n,ad,lat,lng,ex,url:url||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('أراك '+ad+' شبين الكوم')}));
 const $=id=>document.getElementById(id);
 const map=L.map('map').setView([30.3,31],8);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 let me,mine,picking=false,sel;
 const dist=b=>{const r=Math.PI/180,a=Math.sin((b.lat-me[0])*r/2)**2+Math.cos(me[0]*r)*Math.cos(b.lat*r)*Math.sin((b.lng-me[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
 const dir=b=>b.ex?`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`:b.url;
