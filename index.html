@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فروع أراك - أقرب فرع ليك</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#172338;--mute:#5d697c;--line:#dbe0e8;--navy:#1f3a5f;--tan:#a86b32;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111826;--card:#1a2436;--ink:#eef2f8;--mute:#a7b2c4;--line:#2d3a52;--navy:#3d679e;--tan:#d99a5b;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}
+h1{font-size:19px;width:100%}
+button,select,input,a.b{font:inherit;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}
+.p{background:var(--navy);border-color:var(--navy);color:#fff}
+input{flex:1;min-width:130px}
+#msg{width:100%;font-size:13px;color:var(--mute)}
+main{flex:1;display:flex;min-height:0}
+#map{flex:1;z-index:0}
+#list{width:370px;overflow:auto;padding:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer}
+.c.on{border:2px solid var(--tan)}
+.c b{display:block}
+.c p{font-size:13px;color:var(--mute);margin:3px 0 8px}
+.d{color:var(--tan);font-weight:700;font-size:13px;float:left}
+.a{display:flex;gap:6px}
+@media(max-width:760px){main{flex-direction:column}#map{flex:none;height:42%}#list{width:100%;flex:1;min-height:0}}
+</style>
+</head>
+<body>
+<header>
+<h1>فروع أراك</h1>
+<button class="p" id="me">حدد مكاني</button>
+<button id="pick">اختار مكاني من الخريطة</button>
+<select id="gov"><option value="">كل المحافظات</option></select>
+<input id="q" placeholder="ابحث باسم الفرع أو الشارع">
+<div id="msg">حدد مكانك والفروع هتترتب من الأقرب. خدمة العملاء: <a href="tel:01069827676" style="color:var(--tan)">01069827676</a> / <a href="tel:01015117729" style="color:var(--tan)">01015117729</a></div>
+</header>
+<main><div id="map"></div><div id="list"></div></main>
+<script>
+// [المحافظة, الاسم, العنوان, lat, lng, دقيق؟, رابط جوجل ماب]
+const G='https://maps.app.goo.gl/';
+const B=[
+['القاهرة','التجمع الأول','حي البنفسج X mall',30.043,31.437,0,G+'bypYeSxk6CAcQA1h9'],
+['القاهرة','جسر السويس','بين ميدان الألف مسكن وشارع منشية التحرير',30.118,31.345,0,G+'FyRXrPnfUS3pt3Pt8'],
+['القاهرة','الشروق','سكاي مول، الدائري الأوسطي مع طريق الإسماعيلية',30.17414,31.59402,1,G+'RUPTm79cmggFMu4b9'],
+['القاهرة','النزهة','84 محور جوزيف تيتو بجوار CIB',30.125,31.372,0,G+'gae2WkvsmKcLkddx7'],
+['الجيزة','المهندسين 1','22 ش جامعة الدول أمام بوابة 1 نادي الزمالك',30.060,31.203,0,G+'keQ7pgmsJqVN2jM47'],
+['الجيزة','المهندسين 2','42 ش أحمد عرابي أمام مدينة الطلبة',30.06777,31.19827,1,G+'g7Eih7YiVuLpTZmj7'],
+['الجيزة','أكتوبر - الحصري','المحور المركزي أمام جامعة 6 أكتوبر',29.973,30.944,0,G+'5QKXQqL6sX9TRb9M6'],
+['الجيزة','6 أكتوبر - مول العالمية','المنطقة الصناعية G-04',29.938,30.914,0,G+'ognYPFoStJNMWWX98'],
+['القاهرة','مصر الجديدة','ش الحجاز بجوار المستشفى الوطني للعيون',30.108,31.338,0,G+'KgYiSccx2UsoU4yW8'],
+['القاهرة','صلاح سالم','ش السكة البيضا، دار المركبات بجوار فندق شاريوت',30.064361,31.288413,1,'https://maps.google.com/maps?q=30.064361,31.2884126'],
+['القاهرة','الرحاب','يارد مول، محل F7، الدور الأول، بوابة 6',30.0540,31.4913,1,G+'KMD2GM3VRVbnqGaV9'],
+['القاهرة','المعادي','أبراج الجزيرة، مدخل المعادي من الكورنيش',29.96034,31.24963,1,G+'duZVV9oi8bbzc23S6'],
+['القاهرة','مدينة نصر 1','أمام السراج مول 3',30.05186,31.35022,1,G+'bxw3TZvfqTCKPWm96'],
+['القاهرة','مدينة نصر 2','طريق النصر أول مكرم عبيد بجوار بنده',30.06910,31.34306,1,G+'4yfbk9dBMYFp5b1v7'],
+['القاهرة','مدينة نصر 3','ش إسماعيل القباني، جنينة مول 2، الدور الأول',30.06112,31.33268,1,G+'d3VHzDH5YSvAkFpj8'],
+['القاهرة','مدينة نصر 4','70 ش مصطفى النحاس بجوار غاز تك',30.05515,31.34885,1,G+'unCea5oT8tCpKRkw9'],
+['القاهرة','المقطم','40 ش 9 بجوار بنك فيصل، أمام رنين',30.01373,31.28690,1,G+'fLPYCmp6hqbqfC5a7'],
+['الجيزة','فيصل','ش الملك فيصل، الطالبية بجوار آل عزوز',29.999,31.160,0,G+'Dij8L9KbTb6HRdei8'],
+['الإسكندرية','ميامي','أول ش 45 بجوار النفق',31.269,29.999,0,G+'M4CMeUDT4gDoaoG28'],
+['الإسكندرية','لوران','242 ش عبد السلام عارف',31.25102,29.97292,1,G+'E3mU57RrrUAFMt1X8'],
+['الإسكندرية','رشدي','ش أبو قير أمام بنك قناة السويس',31.22575,29.94804,1,G+'9via75WgSjoGdoBu8'],
+['الإسكندرية','العجمي','ش البيطاش بجوار ماكدونالدز',31.111,29.775,0,G+'KD7Lb6Qxy6tZ56V37'],
+['الغربية','طنطا 1','ش حسان بن ثابت مع ش عمر بن عبد العزيز',30.80157,30.99924,1,G+'aPxwEXWm5g9VrtwK7'],
+['الغربية','طنطا 2','ش الحلو مع بطرس، أسفل مغربي للعيون',30.79341,31.00403,1,G+'HTfgu1Fw2KfucJHfA'],
+['الدقهلية','المنصورة 1','ش الجمهورية بجوار فيلا غيث',31.04632,31.37171,1,G+'QG4cGiUMoFkW7A5Q6'],
+['الدقهلية','المنصورة 2','المشاية السفلية أمام نادي جزيرة الورد',31.047,31.368,0,G+'hQKDwAob2yWPiH4WA'],
+['القليوبية','شبرا الخيمة','سيتي مول، ش أحمد عرابي',30.124,31.243,0,G+'aTLtoEJXCJgkXf818'],
+['القليوبية','بنها','ش عجيبة من فريد ندا، ناصية كنتاكي',30.47009,31.18304,1,G+'eJgjjXrVV1iJsju9A'],
+['البحيرة','دمنهور','ش عبد السلام الشاذلي أمام مستشفى د. يحيى',31.03385,30.45215,1,G+'Ci7cbsc69FdRz1Tx8'],
+['كفر الشيخ','كفر الشيخ','ش إبراهيم المغازي أمام قنديل مصر',31.12366,30.93600,1,G+'xYCMVet45s1ApH6V7'],
+['الشرقية','الزقازيق','25 ش الشهيد أحمد إسماعيل، الأمن الغذائي',30.59104,31.49817,1,G+'DAUMUQueLCFatpPU8'],
+['الفيوم','الفيوم','ش النبوي المهندس (العبودي) من ميدان المسلة',29.309,30.844,0,G+'Be1uAeqQmzD6Y3za9'],
+['المنوفية','شبين الكوم 1','ش جمال عبد الناصر بجوار إدارة الجامعة',30.5633,31.0075,0,''],
+['المنوفية','شبين الكوم 2','ش الاستاد أمام باب حمام السباحة',30.558,31.012,0,''],
+['المنوفية','شبين الكوم 3','ش عاطف السادات (باريس)',30.57102,31.00781,1,''],
+['المنوفية','شبين الكوم 4','ش الجلاء البحري بعد المعرض',30.561,31.010,0,''],
+['المنوفية','شبين الكوم 5','ش الاستاد مع ش حسين الغراب',30.556,31.011,0,''],
+['المنوفية','شبين الكوم - الأوتلت','5 ش القرش (مدرسة الأحمدية) أمام نادي التجارة',30.565,31.011,0,G+'2f6ZRxmBQBBHbcwBA']
+].map(([gov,n,ad,lat,lng,ex,url])=>({gov,n,ad,lat,lng,ex,url:url||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('أراك '+ad+' شبين الكوم')}));
+const $=id=>document.getElementById(id);
+const map=L.map('map').setView([30.3,31],8);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+let me,mine,picking=false,sel;
+const dist=b=>{const r=Math.PI/180,a=Math.sin((b.lat-me[0])*r/2)**2+Math.cos(me[0]*r)*Math.cos(b.lat*r)*Math.sin((b.lng-me[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+const dir=b=>b.ex?`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`:b.url;
+const links=b=>`<div class="a"><a class="b p" target="_blank" rel="noopener" href="${dir(b)}">${b.ex?'الطريق للفرع':'افتح وبعدها "الاتجاهات"'}</a>${b.ex?`<a class="b" target="_blank" rel="noopener" href="${b.url}">على الخريطة</a>`:''}</div>`;
+B.forEach(b=>{b.m=L.circleMarker([b.lat,b.lng],{radius:8,color:'#fff',weight:2,fillColor:b.ex?'#1f3a5f':'#8a94a6',fillOpacity:1}).bindPopup(`<div dir="rtl"><b>${b.n}</b><br>${b.ad}${links(b).replace(/class="b p"|class="b"/g,'')}</div>`).on('click',()=>mark(b,true))});
+[...new Set(B.map(b=>b.gov))].forEach(g=>$('gov').add(new Option(g,g)));
+function mark(b,scroll){sel=b;document.querySelectorAll('.c').forEach(e=>e.classList.toggle('on',e.b===b));if(scroll)document.querySelector('.c.on')?.scrollIntoView({block:'nearest'})}
+function draw(fit){
+ const g=$('gov').value,q=$('q').value.trim();
+ const v=B.filter(b=>(!g||b.gov===g)&&(b.n+b.ad+b.gov).includes(q));
+ if(me)v.sort((a,b)=>dist(a)-dist(b));
+ B.forEach(b=>b.m.remove());$('list').textContent=v.length?'':'مفيش فرع بالاسم ده، جرب كلمة تانية.';
+ v.forEach(b=>{b.m.addTo(map);const c=document.createElement('div');c.className='c'+(b===sel?' on':'');c.b=b;
+  c.innerHTML=`${me?`<span class="d">${b.ex?'':'≈ '}${dist(b).toFixed(1)} كم</span>`:''}<b>${b.n}</b><p>${b.ad}${b.ex?'':' (مكانه على الخريطة تقريبي)'}</p>${links(b)}`;
+  c.onclick=e=>{if(e.target.tagName==='A')return;mark(b);map.setView([b.lat,b.lng],15);b.m.openPopup()};
+  $('list').append(c)});
+ if(fit&&v.length){const p=(me?v.slice(0,3):v).map(b=>[b.lat,b.lng]);if(me)p.push(me);map.fitBounds(p,{padding:[30,30],maxZoom:14})}
+}
+function setMe(lat,lng){me=[lat,lng];mine?.remove();mine=L.circleMarker(me,{radius:10,color:'#fff',weight:3,fillColor:'#d9480f',fillOpacity:1}).addTo(map).bindTooltip('أنت هنا');$('gov').value='';$('q').value='';$('list').scrollTop=0;draw(true);$('msg').textContent='الفروع مترتبة من الأقرب (المسافة خط مستقيم، مش مسافة الطريق).'}
+const fail=()=>$('msg').textContent='معرفتش أحدد مكانك. دوس "اختار مكاني من الخريطة" وبعدها المس مكانك.';
+$('me').onclick=()=>{if(!navigator.geolocation)return fail();$('msg').textContent='بحدد مكانك...';navigator.geolocation.getCurrentPosition(p=>setMe(p.coords.latitude,p.coords.longitude),fail,{enableHighAccuracy:true,timeout:10000})};
+$('pick').onclick=()=>{picking=true;$('msg').textContent='المس مكانك على الخريطة.'};
+map.on('click',e=>{if(picking){picking=false;setMe(e.latlng.lat,e.latlng.lng)}});
+$('gov').onchange=()=>draw(true);$('q').oninput=()=>draw();
+draw(true);
+</script>
+</body>
+</html>
